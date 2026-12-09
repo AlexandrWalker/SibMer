@@ -48,7 +48,12 @@
       max-width: 68.5rem;
 
       &-item {
+        display: inline-block;
+        max-width: 20rem;
         background-color: var(--gray-5);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
 
         &.tabs--active,
         &:hover {
@@ -426,6 +431,13 @@
       flex-direction: column;
       gap: 1.5rem;
       margin-bottom: 2rem;
+
+      -webkit-line-clamp: 5;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -o-text-overflow: clip;
+      text-overflow: clip;
+      overflow: hidden;
 
       line-height: 140%;
       color: var(--black-50);

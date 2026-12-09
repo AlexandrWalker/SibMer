@@ -108,8 +108,10 @@
     &-content {
       display: flex;
       flex-direction: column;
+      justify-content: center;
       align-items: center;
       gap: 1.5rem;
+      width: 100%;
       padding: 1.5rem 2rem 5.7rem;
 
       @include sm {
