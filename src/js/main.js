@@ -7,50 +7,36 @@ document.addEventListener('DOMContentLoaded', () => {
   /**
    * Прелоадер + якорь + инициализация Lenis
    */
-  // Блокируем браузерное восстановление скролла до того как браузер успеет прыгнуть к якорю
+  /**
+   * Прелоадер + якорь + инициализация Lenis (Оптимизированная версия)
+   */
   if (history.scrollRestoration) {
     history.scrollRestoration = 'manual';
   }
 
   (function () {
-
-    // Длительность анимации закрытия мобильного меню в миллисекундах
     const MENU_CLOSE_DURATION = 400;
+    const PRELOADER_SHOW_MS = 700;
+    const PRELOADER_HIDE_MS = 600;
 
-    // Конфигурация прелоадера
-    const PRELOADER_CONFIG = {
-      mode: 'overlay',
-      assets: {
-        logoWhiteSrc: './images/logo/logo.svg',
-        logoCyanSrc: './images/logo/logo-red.svg',
-      },
-      logoWidth: 472,
-      logoHeight: 60,
-      safetyTimeoutMs: 8000,
-      overlayHideDelayMs: 600,
-    };
-
-    // Инициализация Lenis и привязка к GSAP ticker
+    // 1. Инициализация Lenis и привязка к GSAP ticker
     const lenis = new Lenis();
     window.lenis = lenis;
 
     gsap.ticker.add((time) => lenis.raf(time * 1000));
     gsap.ticker.lagSmoothing(0);
 
-    // Плавный скролл к целевому элементу через Lenis
     function scrollToTarget(target) {
       lenis.scrollTo(target, {
         offset: -60,
         duration: 1.5,
-
-        syncTouch: true, // Синхронизирует тач-события с нативным скроллом, убирая "желе"
-        syncTouchMove: true, // Предотвращает рассинхрон при движении пальца
-        touchInertiaMultiplier: 1 // Сглаживает инерцию на смартфонах
+        syncTouch: true,
+        syncTouchMove: true,
+        touchInertiaMultiplier: 1
       });
     }
 
-    // Возвращает промис который резолвится когда прелоадер скрыт
-    // Используем MutationObserver чтобы отследить удаление класса preloader--active
+    // Сохраняем API ожидания прелоадера для якорей при загрузке страницы
     function waitForPreloader() {
       return new Promise((resolve) => {
         if (!document.documentElement.classList.contains('preloader--active')) {
@@ -73,13 +59,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Обработчик кликов по якорным ссылкам
-    // capture: true позволяет перехватить событие раньше stopPropagation в меню
     document.addEventListener('click', (e) => {
       const link = e.target.closest('a[href]');
-      if (!link) return;
-
-      // Не мешаем Fancybox — пропускаем ссылки с data-fancybox
-      if (link.hasAttribute('data-fancybox')) return;
+      if (!link || link.hasAttribute('data-fancybox')) return;
 
       const href = link.getAttribute('href');
       if (!href || !href.includes('#')) return;
@@ -87,9 +69,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const hash = href.split('#')[1];
       if (!hash) return;
 
-      // Ищем элемент на текущей странице
-      // Если его нет — браузер сам перейдёт на нужную страницу
-      // После загрузки сработает обработчик load ниже
       const target = document.getElementById(hash);
       if (!target) return;
 
@@ -99,7 +78,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const isMenuOpen = document.documentElement.classList.contains('menu--open');
 
       if (isMenuOpen) {
-        // Останавливаем Lenis пока меню закрывается анимацией
         lenis.stop();
         setTimeout(() => {
           lenis.start();
@@ -108,207 +86,50 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         scrollToTarget(target);
       }
-
     }, true);
 
-    // При загрузке страницы с якорем в URL
-    // Сначала сбрасываем позицию чтобы браузер не прыгал сам
-    // Потом ждём конца прелоадера и плавно скроллим
-    window.addEventListener('load', () => {
-      const hash = window.location.hash.slice(1);
-      if (!hash) return;
+    // Плавный скролл к якорю при открытии страницы по прямой ссылке с #hash
+    const initialHash = window.location.hash.slice(1);
+    if (initialHash) {
+      const target = document.getElementById(initialHash);
+      if (target) {
+        window.scrollTo(0, 0);
+        waitForPreloader().then(() => scrollToTarget(target));
+      }
+    }
 
-      const target = document.getElementById(hash);
-      if (!target) return;
-
-      window.scrollTo(0, 0);
-
-      waitForPreloader().then(() => scrollToTarget(target));
-    });
-
-    // Инициализация прелоадера
+    // Оптимизированная логика прелоадера
     const preloaderEl = document.querySelector('.preloader');
     if (!preloaderEl) return;
 
-    // Блокируем скролл страницы пока прелоадер активен
-    document.body.classList.add('no-scroll');
+    // Если пользователь уже видел прелоадер в этой сессии — удаляем сразу
+    if (sessionStorage.getItem('preloader_shown')) {
+      preloaderEl.remove();
+      document.documentElement.classList.remove('preloader--active');
+      document.body.classList.remove('no-scroll');
+      return;
+    }
+
+    // Первый визит в сессии: помечаем и активируем
+    sessionStorage.setItem('preloader_shown', 'true');
     document.documentElement.classList.add('preloader--active');
 
-    // Страховочный таймер на случай если что-то пошло не так
-    // Принудительно скрывает прелоадер через safetyTimeoutMs миллисекунд
-    const safetyTimer = setTimeout(() => {
-      if (preloaderEl.style.display !== 'none') {
-        preloaderEl.style.display = 'none';
-        restoreScroll();
-      }
-    }, PRELOADER_CONFIG.safetyTimeoutMs);
-
-    function restoreScroll() {
-      document.body.classList.remove('no-scroll');
-    }
-
-    function clearSafety() {
-      try { clearTimeout(safetyTimer); } catch (e) { }
-    }
-
-    const canvas = document.getElementById('logo-canvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    // Настраиваем canvas с учётом плотности пикселей экрана
-    function initCanvas() {
-      const { logoWidth, logoHeight } = PRELOADER_CONFIG;
-      const dpr = window.devicePixelRatio || 1;
-
-      canvas.width = logoWidth * dpr;
-      canvas.height = logoHeight * dpr;
-
-      if (ctx.setTransform) ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.scale(dpr, dpr);
-
-      return { logoWidth, logoHeight };
-    }
-
-    // Скрываем прелоадер с анимацией схлопывания
-    // После завершения анимации удаляем класс preloader--active с html
     function hidePreloader() {
-      gsap.set(canvas, { opacity: 0 });
+      preloaderEl.classList.add('is-hidden');
+      
+      // Снимаем блокирующий класс сразу при начале разъезда шторки,
+      // чтобы разблокировать скролл, виджет #unit и exit-попап
+      document.documentElement.classList.remove('preloader--active');
+      document.body.classList.remove('no-scroll');
 
-      gsap.to(preloaderEl, {
-        scaleY: 0,
-        duration: 0.7,
-        ease: 'power2.inOut',
-        transformOrigin: 'top center',
-        onComplete() {
-          preloaderEl.style.display = 'none';
-          restoreScroll();
-          clearSafety();
-          document.documentElement.classList.remove('preloader--active');
-        },
-      });
-
-      gsap.to(canvas, {
-        scaleY: 2,
-        duration: 0.7,
-        ease: 'power2.inOut',
-        transformOrigin: 'bottom center',
-      });
+      // Удаляем DOM-элемент после завершения CSS transition
+      setTimeout(() => {
+        preloaderEl.remove();
+      }, PRELOADER_HIDE_MS + 50);
     }
 
-    // Режим overlay — два логотипа с анимацией заливки снизу вверх
-    function startOverlayPreloader() {
-      const { logoWidth, logoHeight } = initCanvas();
-      let fillHeight = 0;
-
-      const logoWhite = new Image();
-      const logoCyan = new Image();
-      let loadedCount = 0;
-
-      function draw() {
-        ctx.clearRect(0, 0, logoWidth, logoHeight);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(logoWhite, 0, 0, logoWidth, logoHeight);
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = '#DC2340';
-        ctx.fillRect(0, logoHeight - fillHeight, logoWidth, fillHeight);
-        ctx.globalCompositeOperation = 'source-over';
-      }
-
-      function onImageLoaded() {
-        loadedCount++;
-        if (loadedCount === 2) startAnimation();
-      }
-
-      logoWhite.onload = logoWhite.onerror = onImageLoaded;
-      logoCyan.onload = logoCyan.onerror = onImageLoaded;
-      logoWhite.src = PRELOADER_CONFIG.assets.logoWhiteSrc;
-      logoCyan.src = PRELOADER_CONFIG.assets.logoCyanSrc;
-
-      function startAnimation() {
-        draw();
-
-        const progress = { val: 0 };
-
-        // Быстрый старт до 30%
-        gsap.to(progress, {
-          val: 30,
-          duration: 0.4,
-          ease: 'power2.out',
-          onUpdate() {
-            fillHeight = (progress.val / 100) * logoHeight;
-            draw();
-          },
-        });
-
-        // Медленное движение до 85% пока грузится страница
-        gsap.to(progress, {
-          val: 85,
-          duration: 2.5,
-          ease: 'power1.out',
-          delay: 0.4,
-          onUpdate() {
-            fillHeight = (progress.val / 100) * logoHeight;
-            draw();
-          },
-        });
-
-        // После полной загрузки страницы добиваем до 100% и скрываем
-        window.addEventListener('load', function onLoad() {
-          window.removeEventListener('load', onLoad);
-          gsap.killTweensOf(progress);
-
-          gsap.to(progress, {
-            val: 100,
-            duration: 0.4,
-            ease: 'power2.out',
-            onUpdate() {
-              fillHeight = (progress.val / 100) * logoHeight;
-              draw();
-            },
-            onComplete() {
-              setTimeout(hidePreloader, PRELOADER_CONFIG.overlayHideDelayMs);
-            },
-          });
-        });
-      }
-    }
-
-    // Режим singleLogo — одно лого без заливки, скрывается после загрузки
-    function startSingleLogoPreloader() {
-      const { logoWidth, logoHeight } = initCanvas();
-      const logo = new Image();
-
-      function showAndWait() {
-        window.addEventListener('load', function onLoad() {
-          window.removeEventListener('load', onLoad);
-          hidePreloader();
-        });
-      }
-
-      logo.onload = () => {
-        ctx.clearRect(0, 0, logoWidth, logoHeight);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(logo, 0, 0, logoWidth, logoHeight);
-
-        gsap.fromTo(canvas,
-          { opacity: 0.2, scaleY: 0.98 },
-          { opacity: 1, scaleY: 1, duration: 0.4, ease: 'power2.out' }
-        );
-
-        showAndWait();
-      };
-
-      logo.onerror = showAndWait;
-      logo.src = PRELOADER_CONFIG.assets.logoWhiteSrc;
-    }
-
-    // Запускаем нужный режим прелоадера
-    if (PRELOADER_CONFIG.mode === 'singleLogo') {
-      startSingleLogoPreloader();
-    } else {
-      startOverlayPreloader();
-    }
-
+    // Запускаем скрытие сразу по DOMContentLoaded, не дожидаясь тяжелых видео и window.load
+    setTimeout(hidePreloader, PRELOADER_SHOW_MS);
   })();
 
   /**
@@ -670,23 +491,6 @@ document.addEventListener('DOMContentLoaded', () => {
   /**
    * Функция для проигрывания видео-иконки при наведении у блока advan
    */
-  // (function () {
-  //   const advanItems = document.querySelectorAll('.advan__item');
-
-  //   if (!advanItems.length) return;
-
-  //   advanItems.forEach(advanItem => {
-  //     const icon = advanItem.querySelector('.icon-video');
-
-  //     if (!icon) return;
-
-  //     // Запуск при наведении
-  //     advanItem.addEventListener('mouseenter', () => {
-  //       icon.play();
-  //     });
-  //   });
-  // })();
-
   (function () {
     const advanItems = document.querySelectorAll('.advan__item, .s-advan__item');
 
@@ -723,263 +527,157 @@ document.addEventListener('DOMContentLoaded', () => {
   /**
    * Функция для блока кейсов
    */
-  // (function () {
-  //   const mobileBreakpoint = 600;
-  //   const casesJs = document.querySelector('.cases--js');
-  //   if (!casesJs) return;
+  (function () {
+    const mobileBreakpoint = 600;
+    const casesJs = document.querySelector('.cases--js');
+    if (!casesJs) return;
 
-  //   const casesTabsJs = document.querySelector('.cases-tabs--js');
-  //   const casesTabsItemsJs = casesTabsJs.querySelectorAll('.general__tabs-item');
-  //   const casesItemsJs = document.querySelectorAll('.cases-item--js');
+    const casesTabsJs = document.querySelector('.cases-tabs--js');
+    const casesTabsItemsJs = casesTabsJs ? casesTabsJs.querySelectorAll('.general__tabs-item') : [];
+    const casesItemsJs = document.querySelectorAll('.cases-item--js');
 
-  //   // Новая функция для расстановки классов соседям (prev / next)
-  //   function updateNeighborClasses() {
-  //     // Сначала очищаем старые классы у всех элементов
-  //     casesItemsJs.forEach(i => {
-  //       i.classList.remove('cases-item--prev', 'cases-item--next');
-  //     });
+    const isMobile = () => window.innerWidth < mobileBreakpoint;
 
-  //     // Находим индекс текущего активного элемента в массиве (NodeList)
-  //     const activeIndex = Array.from(casesItemsJs).findIndex(i =>
-  //       i.classList.contains('cases-item--active')
-  //     );
-
-  //     // Если активный элемент найден (индекс не равен -1)
-  //     if (activeIndex !== -1) {
-  //       // Проверяем существование элемента ПЕРЕД активным
-  //       if (activeIndex > 0) {
-  //         casesItemsJs[activeIndex - 1].classList.add('cases-item--prev');
-  //       }
-
-  //       // Проверяем существование элемента ПОСЛЕ активного
-  //       if (activeIndex < casesItemsJs.length - 1) {
-  //         casesItemsJs[activeIndex + 1].classList.add('cases-item--next');
-  //       }
-  //     }
-  //   }
-
-  //   // Первоначальный запуск при загрузке страницы, чтобы разметить соседей стартового активного таба
-  //   updateNeighborClasses();
-
-  //   if (casesTabsItemsJs.length) {
-  //     casesTabsItemsJs.forEach(tab => {
-  //       tab.addEventListener('click', () => {
-  //         casesTabsItemsJs.forEach(i => i.classList.remove('tabs--active'));
-  //         tab.classList.add('tabs--active');
-
-  //         const data = tab.dataset.value;
-  //         const casesItem = document.querySelector(`[data-cases="${data}"]`);
-
-  //         casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
-  //         if (casesItem) {
-  //           casesItem.classList.add('cases-item--active');
-  //         }
-
-  //         // Обновляем соседние классы после смены активного элемента
-  //         updateNeighborClasses();
-
-  //         ScrollTrigger.update();
-  //       });
-  //     });
-  //   }
-
-  //   if (casesItemsJs.length) {
-  //     casesItemsJs.forEach((item, index) => {
-  //       item.style.zIndex = 100 - index;
-  //     });
-
-  //     const isMobile = () => window.innerWidth < mobileBreakpoint;
-
-  //     if (isMobile()) {
-  //       casesItemsJs.forEach(item => {
-  //         item.addEventListener('click', () => {
-  //           const isActive = item.classList.contains('cases-item--active');
-
-  //           casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
-
-  //           if (!isActive) {
-  //             item.classList.add('cases-item--active');
-  //           }
-
-  //           // Обновляем соседние классы после клика по карточке на мобилке
-  //           updateNeighborClasses();
-
-  //           ScrollTrigger.update();
-  //         });
-  //       });
-  //     }
-  //   }
-
-  //   const cases = document.querySelector('.cases');
-  //   const casesHead = cases ? cases.querySelector('.cases__head') : null;
-
-  //   if (cases && casesHead) {
-  //     const updateCasesPadding = () => {
-  //       const h = casesHead.offsetHeight;
-  //       console.log(h);
-  //       document.documentElement.style.setProperty('--cases-padding', `${h}px`);
-  //     };
-
-  //     const resizeObserver = new ResizeObserver(() => {
-  //       updateCasesPadding();
-  //     });
-
-  //     resizeObserver.observe(casesHead);
-  //   }
-
-  // })();
-
-(function () {
-  const mobileBreakpoint = 600;
-  const casesJs = document.querySelector('.cases--js');
-  if (!casesJs) return;
-
-  const casesTabsJs = document.querySelector('.cases-tabs--js');
-  const casesTabsItemsJs = casesTabsJs ? casesTabsJs.querySelectorAll('.general__tabs-item') : [];
-  const casesItemsJs = document.querySelectorAll('.cases-item--js');
-
-  const isMobile = () => window.innerWidth < mobileBreakpoint;
-
-  const syncScrollTrigger = () => {
-    if (typeof window.ScrollTrigger !== 'undefined') {
-      setTimeout(() => {
-        window.ScrollTrigger.refresh();
-      }, 310);
-    }
-  };
-
-  function updateNeighborClasses() {
-    casesItemsJs.forEach(i => {
-      i.classList.remove('cases-item--prev', 'cases-item--next');
-    });
-
-    const activeIndex = Array.from(casesItemsJs).findIndex(i =>
-      i.classList.contains('cases-item--active')
-    );
-
-    if (activeIndex !== -1) {
-      if (activeIndex > 0) {
-        casesItemsJs[activeIndex - 1].classList.add('cases-item--prev');
-      }
-      if (activeIndex < casesItemsJs.length - 1) {
-        casesItemsJs[activeIndex + 1].classList.add('cases-item--next');
-      }
-    }
-  }
-
-  updateNeighborClasses();
-
-  if (casesTabsItemsJs.length) {
-    casesTabsItemsJs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        casesTabsItemsJs.forEach(i => i.classList.remove('tabs--active'));
-        tab.classList.add('tabs--active');
-
-        const data = tab.dataset.value;
-        const casesItem = document.querySelector(`[data-cases="${data}"]`);
-
-        casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
-        if (casesItem) {
-          casesItem.classList.add('cases-item--active');
-        }
-
-        updateNeighborClasses();
-        syncScrollTrigger();
-      });
-    });
-  }
-
-  if (casesItemsJs.length) {
-    casesItemsJs.forEach((item, index) => {
-      item.style.zIndex = 100 - index;
-    });
-
-    casesItemsJs.forEach(item => {
-      item.addEventListener('click', (e) => {
-        if (!isMobile() || e.target.closest('a') || e.target.closest('button')) return;
-
-        e.stopPropagation();
-
-        const isActive = item.classList.contains('cases-item--active');
-        const trigger = item.querySelector('.general__title') || item;
-
-        const initialTriggerPageTop = trigger.getBoundingClientRect().top + window.scrollY;
-
-        if (typeof lenis !== 'undefined') {
-          lenis.stop();
-        }
-
-        casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
-
-        // Заменяем блок расчета дельты внутри обработчика клика:
-        if (!isActive) {
-          item.classList.add('cases-item--active');
-
-          // Даем карточке 20-30мс на старт открытия, чтобы Lenis замерил актуальную координату
-          setTimeout(() => {
-            if (typeof lenis !== 'undefined') {
-              lenis.scrollTo(trigger, {
-                offset: -100,      // Делаем отступ сверху (например, чтобы шапка сайта не перекрыла заголовок)
-                duration: 0.8,     // Тягучая премиальная скорость доскролла
-                ease: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // Плавное замедление
-              });
-            } else {
-              trigger.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-          }, 30);
-        }
-
-        updateNeighborClasses();
-
+    const syncScrollTrigger = () => {
+      if (typeof window.ScrollTrigger !== 'undefined') {
         setTimeout(() => {
-          const currentTriggerPageTop = trigger.getBoundingClientRect().top + window.scrollY;
-          const delta = currentTriggerPageTop - initialTriggerPageTop;
-
-          if (Math.abs(delta) > 0.5) {
-            const targetScrollY = window.scrollY - delta;
-
-            if (typeof lenis !== 'undefined') {
-              lenis.scrollTo(targetScrollY, {
-                immediate: true,
-                force: true
-              });
-              lenis.start();
-            } else {
-              window.scrollTo(0, targetScrollY);
-            }
-          } else if (typeof lenis !== 'undefined') {
-            lenis.start();
-          }
-
-          syncScrollTrigger();
-        }, 30);
-      });
-    });
-  }
-
-  const cases = document.querySelector('.cases');
-  const casesHead = cases ? cases.querySelector('.cases__head') : null;
-
-  if (cases && casesHead) {
-    const updateCasesPadding = () => {
-      // const h = casesHead.offsetHeight / 10;
-      const h = casesHead.offsetHeight;
-      // document.documentElement.style.setProperty('--cases-padding', `${h}rem`);
-      document.documentElement.style.setProperty('--cases-padding', `${h}px`);
+          window.ScrollTrigger.refresh();
+        }, 310);
+      }
     };
 
-    updateCasesPadding();
+    function updateNeighborClasses() {
+      casesItemsJs.forEach(i => {
+        i.classList.remove('cases-item--prev', 'cases-item--next');
+      });
 
-    window.addEventListener('resize', updateCasesPadding);
+      const activeIndex = Array.from(casesItemsJs).findIndex(i =>
+        i.classList.contains('cases-item--active')
+      );
 
-    const resizeObserver = new ResizeObserver(() => {
+      if (activeIndex !== -1) {
+        if (activeIndex > 0) {
+          casesItemsJs[activeIndex - 1].classList.add('cases-item--prev');
+        }
+        if (activeIndex < casesItemsJs.length - 1) {
+          casesItemsJs[activeIndex + 1].classList.add('cases-item--next');
+        }
+      }
+    }
+
+    updateNeighborClasses();
+
+    if (casesTabsItemsJs.length) {
+      casesTabsItemsJs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          casesTabsItemsJs.forEach(i => i.classList.remove('tabs--active'));
+          tab.classList.add('tabs--active');
+
+          const data = tab.dataset.value;
+          const casesItem = document.querySelector(`[data-cases="${data}"]`);
+
+          casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
+          if (casesItem) {
+            casesItem.classList.add('cases-item--active');
+          }
+
+          updateNeighborClasses();
+          syncScrollTrigger();
+        });
+      });
+    }
+
+    if (casesItemsJs.length) {
+      casesItemsJs.forEach((item, index) => {
+        item.style.zIndex = 100 - index;
+      });
+
+      casesItemsJs.forEach(item => {
+        item.addEventListener('click', (e) => {
+          if (!isMobile() || e.target.closest('a') || e.target.closest('button')) return;
+
+          e.stopPropagation();
+
+          const isActive = item.classList.contains('cases-item--active');
+          const trigger = item.querySelector('.general__title') || item;
+
+          const initialTriggerPageTop = trigger.getBoundingClientRect().top + window.scrollY;
+
+          if (typeof lenis !== 'undefined') {
+            lenis.stop();
+          }
+
+          casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
+
+          // Заменяем блок расчета дельты внутри обработчика клика:
+          if (!isActive) {
+            item.classList.add('cases-item--active');
+
+            // Даем карточке 20-30мс на старт открытия, чтобы Lenis замерил актуальную координату
+            setTimeout(() => {
+              if (typeof lenis !== 'undefined') {
+                lenis.scrollTo(trigger, {
+                  offset: -100,      // Делаем отступ сверху (например, чтобы шапка сайта не перекрыла заголовок)
+                  duration: 0.8,     // Тягучая премиальная скорость доскролла
+                  ease: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // Плавное замедление
+                });
+              } else {
+                trigger.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }, 30);
+          }
+
+          updateNeighborClasses();
+
+          setTimeout(() => {
+            const currentTriggerPageTop = trigger.getBoundingClientRect().top + window.scrollY;
+            const delta = currentTriggerPageTop - initialTriggerPageTop;
+
+            if (Math.abs(delta) > 0.5) {
+              const targetScrollY = window.scrollY - delta;
+
+              if (typeof lenis !== 'undefined') {
+                lenis.scrollTo(targetScrollY, {
+                  immediate: true,
+                  force: true
+                });
+                lenis.start();
+              } else {
+                window.scrollTo(0, targetScrollY);
+              }
+            } else if (typeof lenis !== 'undefined') {
+              lenis.start();
+            }
+
+            syncScrollTrigger();
+          }, 30);
+        });
+      });
+    }
+
+    const cases = document.querySelector('.cases');
+    const casesHead = cases ? cases.querySelector('.cases__head') : null;
+
+    if (cases && casesHead) {
+      const updateCasesPadding = () => {
+        // const h = casesHead.offsetHeight / 10;
+        const h = casesHead.offsetHeight;
+        // document.documentElement.style.setProperty('--cases-padding', `${h}rem`);
+        document.documentElement.style.setProperty('--cases-padding', `${h}px`);
+      };
+
       updateCasesPadding();
-    });
 
-    resizeObserver.observe(casesHead);
-  }
+      window.addEventListener('resize', updateCasesPadding);
 
-})();
+      const resizeObserver = new ResizeObserver(() => {
+        updateCasesPadding();
+      });
+
+      resizeObserver.observe(casesHead);
+    }
+
+  })();
 
   (function () {
     // Находим все формы на странице
@@ -1026,145 +724,6 @@ document.addEventListener('DOMContentLoaded', () => {
       form.addEventListener('change', checkRequiredFields);
     });
   })();
-
-  /**
-   * Sticky функция
-   */
-  // function stickyReveal() {
-  //   let scrollHandler = null;
-  //   let resizeHandler = null;
-  //   let ticking = false;
-  //   let destroyed = false;
-  //   let items = [];
-  //   let offsets = [];
-
-  //   const removeOffset = 31;
-  //   const MOBILE_BREAKPOINT = 600;
-
-  //   function cacheOffsets() {
-  //     offsets = items.map(item => item.getBoundingClientRect().top + window.scrollY);
-  //   }
-
-  //   function init() {
-  //     if (window.innerWidth > MOBILE_BREAKPOINT) return;
-
-  //     items = Array.from(document.querySelectorAll('.sticky__item'));
-  //     if (!items.length) return;
-
-  //     cacheOffsets();
-
-  //     // const checkItems = () => {
-  //     //   if (destroyed || window.innerWidth > MOBILE_BREAKPOINT) return;
-
-  //     //   const scrollY = window.scrollY;
-
-  //     //   try {
-  //     //     items.forEach((item, index) => {
-  //     //       if (index === items.length - 1) return;
-
-  //     //       const top = offsets[index] - scrollY;
-  //     //       const isActive = item.classList.contains('sticky__item-active');
-
-  //     //       if (!isActive && top <= 0) {
-  //     //         item.classList.add('sticky__item-active');
-  //     //         item.style.top = `calc(var(--header-height) + 2rem + ${index * 2}rem)`;
-  //     //       }
-
-  //     //       if (isActive && top > removeOffset) {
-  //     //         item.classList.remove('sticky__item-active');
-  //     //         item.style.top = '';
-  //     //       }
-  //     //     });
-  //     //   } catch (e) {
-  //     //     console.warn('stickyReveal checkItems error:', e);
-  //     //   } finally {
-  //     //     ticking = false;
-  //     //   }
-  //     // };
-
-  //     const checkItems = () => {
-  //       if (destroyed || window.innerWidth > MOBILE_BREAKPOINT) return;
-
-  //       const scrollY = window.scrollY;
-  //       // Получаем текущую высоту хедера из CSS переменной (в пикселях)
-  //       const headerHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 0;
-  //       // Базовый отступ (2rem = 20px)
-  //       const baseOffset = 20;
-
-  //       items.forEach((item, index) => {
-  //         // Рассчитываем "точку прилипания" для текущего индекса
-  //         // header + 2rem + (index * 2rem)
-  //         const stickyThreshold = headerHeight + baseOffset + (index * 20);
-
-  //         // Смотрим, где сейчас находится сам элемент относительно экрана
-  //         const currentItemTop = offsets[index] - scrollY;
-  //         const isActive = item.classList.contains('sticky__item-active');
-
-  //         // Активация: если верх карточки дотронулся до своей будущей "липкой" позиции
-  //         if (!isActive && currentItemTop <= stickyThreshold) {
-  //           item.classList.add('sticky__item-active');
-  //           item.style.top = `calc(var(--header-height) + 2rem + ${index * 2}rem)`;
-  //         }
-
-  //         // Деактивация: возвращаем в поток, если прокрутили обратно
-  //         // Добавляем небольшой запас (removeOffset), чтобы избежать мерцания
-  //         if (isActive && currentItemTop > stickyThreshold + removeOffset) {
-  //           item.classList.remove('sticky__item-active');
-  //           item.style.top = '';
-  //         }
-  //       });
-
-  //       ticking = false;
-  //     };
-
-  //     scrollHandler = () => {
-  //       if (!ticking) {
-  //         requestAnimationFrame(checkItems);
-  //         ticking = true;
-  //       }
-  //     };
-
-  //     resizeHandler = () => {
-  //       clearTimeout(resizeHandler._timer);
-  //       resizeHandler._timer = setTimeout(() => {
-  //         if (window.innerWidth > MOBILE_BREAKPOINT) {
-  //           destroy();
-  //         } else if (destroyed) {
-  //           destroyed = false;
-  //           init();
-  //         } else {
-  //           cacheOffsets();
-  //           checkItems();
-  //         }
-  //       }, 100);
-  //     };
-
-  //     window.addEventListener('scroll', scrollHandler, { passive: true });
-  //     window.addEventListener('resize', resizeHandler, { passive: true });
-
-  //     checkItems();
-  //   }
-
-  //   function destroy() {
-  //     destroyed = true;
-  //     if (scrollHandler) {
-  //       window.removeEventListener('scroll', scrollHandler);
-  //       scrollHandler = null;
-  //     }
-
-  //     document.querySelectorAll('.sticky__item-active').forEach(el => {
-  //       el.classList.remove('sticky__item-active');
-  //       el.style.top = '';
-  //     });
-  //   }
-
-  //   init();
-
-  //   return {
-  //     destroy,
-  //     reinit: () => { destroy(); destroyed = false; init(); }
-  //   };
-  // }
 
   function stickyReveal() {
     let scrollHandler = null;
@@ -1306,78 +865,6 @@ document.addEventListener('DOMContentLoaded', () => {
   /**
    * Функция аккордиона
    */
-  // (function accordionFunc() {
-  //   const accordionContainers = document.querySelectorAll('.accordion-items');
-  //   if (!accordionContainers.length) return;
-
-  //   // Один глобальный обработчик для закрытия при клике вне аккордеона
-  //   document.addEventListener('click', (e) => {
-  //     // Если клик пришелся на тег A или BUTTON вне аккордеона, тоже не закрываем его принудительно
-  //     if (e.target.closest('a') || e.target.closest('button')) {
-  //       return;
-  //     }
-
-  //     accordionContainers.forEach(container => {
-  //       const items = container.querySelectorAll('.accordion-item');
-  //       const activeClass = 'accordion-item--active';
-  //       items.forEach(item => {
-  //         if (!e.composedPath().includes(item)) {
-  //           item.classList.remove(activeClass);
-  //           container.classList.remove('activated');
-  //         }
-  //       });
-  //     });
-  //     ScrollTrigger.update();
-  //   });
-
-  //   // Один глобальный обработчик Escape для всех аккордеонов
-  //   window.addEventListener('keydown', (e) => {
-  //     if (e.key !== 'Escape') return;
-  //     accordionContainers.forEach(container => {
-  //       container.querySelectorAll('.accordion-item').forEach(item => {
-  //         item.classList.remove('accordion-item--active');
-  //       });
-  //       container.classList.remove('activated');
-  //     });
-  //     ScrollTrigger.update();
-  //   });
-
-  //   accordionContainers.forEach(accordionContainer => {
-  //     const accordionItems = accordionContainer.querySelectorAll('.accordion-item');
-  //     const activeClass = 'accordion-item--active';
-
-  //     // Закрытие при Escape
-  //     accordionItems.forEach(item => {
-  //       item.addEventListener('click', (e) => {
-
-  //         if (e.target.closest('a') || e.target.closest('button')) {
-  //           return;
-  //         }
-
-  //         e.stopPropagation();
-
-  //         // Закрываем другие открытые элементы
-  //         accordionItems.forEach(i => {
-  //           if (i !== item) i.classList.remove(activeClass);
-  //         });
-
-  //         // Переключаем текущий
-  //         item.classList.toggle(activeClass);
-
-  //         // Управляем классом контейнера
-  //         if (item.classList.contains(activeClass)) {
-  //           accordionContainer.classList.add('activated');
-  //         } else {
-  //           accordionContainer.classList.remove('activated');
-  //         }
-
-  //         ScrollTrigger.update();
-  //       });
-  //     });
-  //   });
-
-  // })();
-
   (function accordionFunc() {
     const accordionContainers = document.querySelectorAll('.accordion-items');
     if (!accordionContainers.length) return;
@@ -1594,11 +1081,6 @@ document.addEventListener('DOMContentLoaded', () => {
   /**
    * Анимация текста
    */
-  // function scrollTriggerPlayer(triggerElement, timeline, onEnterStart = "top 95%") {
-  //   ScrollTrigger.create({ trigger: triggerElement, start: "top bottom", onLeaveBack: () => { timeline.progress(1); timeline.pause(); } });
-  //   ScrollTrigger.create({ trigger: triggerElement, start: onEnterStart, scrub: true, onEnter: () => timeline.play() });
-  // }
-
   gsap.utils.toArray('[data-split="lines"]').forEach(dataSplitLines => {
     const textSplits = dataSplitLines.querySelectorAll('h1, h2, p');
 
@@ -1753,140 +1235,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   })();
-
-  /**
-   * Глобальный обработчик анимаций
-   */
-  // (function () {
-  //   const isMobile = () => window.innerWidth < 600;
-
-  //   // 1. АВТО-ОБНОВЛЕНИЕ ПРИ ИЗМЕНЕНИИ ВЫСОТЫ (для аккордеонов)
-  //   // Это гарантирует, что триггеры не собьются, когда открываются блоки
-  //   const ro = new ResizeObserver(() => {
-  //     ScrollTrigger.refresh();
-  //   });
-  //   ro.observe(document.body);
-
-  //   // 2. АНИМАЦИЯ СТРОК (data-split="lines")
-  //   gsap.utils.toArray('[data-split="lines"]').forEach(container => {
-  //     const textElements = container.querySelectorAll('h1, h2, p');
-
-  //     textElements.forEach(el => {
-  //       // Удаляем <br> на мобилках перед сплитом
-  //       if (isMobile()) {
-  //         el.querySelectorAll('br').forEach(br => br.remove());
-  //       }
-
-  //       const split = new SplitText(el, {
-  //         type: "lines",
-  //         linesClass: "line-child",
-  //       });
-
-  //       // Обертка для маски (overflow: hidden)
-  //       new SplitText(el, {
-  //         type: "lines",
-  //         linesClass: "line-mask",
-  //       });
-
-  //       if (split.lines.length) {
-  //         gsap.from(split.lines, {
-  //           yPercent: 120,
-  //           duration: isMobile() ? 0.4 : 0.6,
-  //           stagger: 0.1,
-  //           ease: "power2.out",
-  //           scrollTrigger: {
-  //             trigger: container,
-  //             start: "top 92%",
-  //             // invalidateOnRefresh: true
-  //           }
-  //         });
-  //       }
-  //     });
-  //   });
-
-  //   // 3. АНИМАЦИЯ СЛОВ (data-split="text")
-  //   gsap.utils.toArray('[data-split="text"]').forEach(container => {
-  //     const split = new SplitText(container, { type: "words" });
-
-  //     if (split.words.length) {
-  //       gsap.from(split.words, {
-  //         opacity: 0,
-  //         duration: isMobile() ? 0.3 : 0.5,
-  //         stagger: 0.05,
-  //         ease: "sine.out",
-  //         scrollTrigger: {
-  //           trigger: container,
-  //           start: "top 92%",
-  //         }
-  //       });
-  //     }
-  //   });
-
-  //   // 4. SVG АНИМАЦИЯ
-  //   document.querySelectorAll('.svg-block').forEach(svg => {
-  //     gsap.from(svg, {
-  //       scrollTrigger: {
-  //         trigger: svg,
-  //         start: "top 90%",
-  //         end: "top 20%",
-  //         scrub: true,
-  //         onEnter: () => svg.classList.add('svg-active'),
-  //       }
-  //     });
-  //   });
-
-  //   // 5. АНИМАЦИЯ ЧИСЕЛ
-  //   document.querySelectorAll('.number-roll').forEach(el => {
-  //     const digits = el.dataset.number.split("");
-  //     el.innerHTML = digits.map(ch => {
-  //       if (ch === "." || ch === ",") return `<span class="digit-container"><span>${ch}</span></span>`;
-  //       if (ch === " " || ch === "00A0") return `<span class="digit-container">&nbsp;</span>`;
-  //       let numSpan = "";
-  //       for (let j = 0; j < 2; j++) for (let i = 0; i <= 9; i++) numSpan += `<span>${i}</span>`;
-  //       return `<span class="digit-container"><span class="digit">${numSpan}</span></span>`;
-  //     }).join("");
-
-  //     ScrollTrigger.create({
-  //       trigger: el,
-  //       start: "top 95%",
-  //       once: true,
-  //       onEnter: () => {
-  //         el.querySelectorAll(".digit").forEach((digitEl, i) => {
-  //           const target = digits[i];
-  //           if (isNaN(target)) return;
-
-  //           gsap.to(digitEl, {
-  //             y: -(10 + parseInt(target)) + "em",
-  //             duration: 1 + i * 0.2,
-  //             ease: "power3.out"
-  //           });
-  //         });
-  //       }
-  //     });
-  //   });
-
-  //   // 6. АНИМАЦИЯ БЛОКОВ (СЕТКИ)
-  //   document.querySelectorAll('.anim-items').forEach(wrapper => {
-  //     const items = wrapper.querySelectorAll('.anim-item');
-
-  //     gsap.from(items, {
-  //       scale: 0.8,
-  //       opacity: 0,
-  //       stagger: 0.15,
-  //       duration: 0.8,
-  //       ease: "back.out(1.6)",
-  //       scrollTrigger: {
-  //         trigger: wrapper,
-  //         start: "top 85%",
-  //         onEnter: () => wrapper.classList.add('anim-animated'),
-  //       }
-  //     });
-  //   });
-
-  //   // 7. ИСПРАВЛЕНИЕ ДЛЯ CSS MASK И ТЕНЕЙ (если нужно)
-  //   // Если у вас блоки режутся маской, добавьте этот класс родителю
-  //   // gsap.set(".line-mask", { overflow: "hidden" });
-  // })();
 
   /**
    * Функция открытия попапа при попытке уйти с вкладки
@@ -2099,61 +1447,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const slidersConfig = [
-      // {
-      //   sliderSelector: '.produce__slider',
-      //   highlight: false,
-      //   swiperOptions: {
-      //     slidesPerGroup: 1,
-      //     slidesPerView: 1,
-      //     spaceBetween: 10,
-      //     speed: 500,
-      //     grabCursor: true,
-      //     loop: false,
-      //     touchRatio: 1.6,
-      //     resistance: true,
-      //     resistanceRatio: 0.4,
-      //     centeredSlides: false,
-      //     centeredSlidesBounds: true,
-      //     simulateTouch: true,
-      //     direction: 'horizontal',
-      //     touchStartPreventDefault: true,
-      //     touchMoveStopPropagation: true,
-      //     threshold: 8,
-      //     touchAngle: 25,
-      //     watchOverflow: true,
-      //     freeMode: {
-      //       enabled: true,
-      //       momentum: true,
-      //       momentumRatio: 0.85,
-      //       momentumVelocityRatio: 1,
-      //       momentumBounce: false,
-      //       sticky: true,
-      //     },
-      //     mousewheel: {
-      //       forceToAxis: true,
-      //       sensitivity: 1,
-      //       releaseOnEdges: true,
-      //     },
-      //     navigation: false,
-      //     breakpoints: {
-      //       0: {
-      //         slidesPerGroup: 1,
-      //         slidesPerView: 1,
-      //         spaceBetween: 20,
-      //       },
-      //       601: {
-      //         slidesPerGroup: 1,
-      //         slidesPerView: 2,
-      //         spaceBetween: 20,
-      //       },
-      //       835: {
-      //         slidesPerGroup: 1,
-      //         slidesPerView: 3,
-      //         spaceBetween: 80,
-      //       },
-      //     },
-      //   },
-      // },
       {
         sliderSelector: '.partners__slider',
         prevSelector: '.partners-button-prev',
@@ -2952,61 +2245,6 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   });
 
-  /**
-   * iOS-safe ScrollTrigger refresh handler
-   */
-  // (function () {
-  //   let resizeTimer = null;
-  //   let lastWidth = window.innerWidth;
-
-  //   // Единственный надёжный триггер для refresh - смена ширины.
-  //   // Высоту игнорируем полностью: на iOS она "прыгает" при скролле
-  //   // из-за адресной строки и вызывает ложные refresh.
-  //   function safeRefresh() {
-  //     // Читаем ширину через visualViewport если доступен - точнее на iOS
-  //     const currentWidth = window.visualViewport
-  //       ? Math.round(window.visualViewport.width)
-  //       : window.innerWidth;
-
-  //     if (Math.abs(currentWidth - lastWidth) < 50) return;
-
-  //     lastWidth = currentWidth;
-
-  //     clearTimeout(resizeTimer);
-  //     // 400ms - даём iOS время завершить layout после поворота
-  //     resizeTimer = setTimeout(() => {
-  //       ScrollTrigger.refresh();
-  //     }, 400);
-  //   }
-
-  //   // orientationchange - основной триггер поворота на мобильных
-  //   window.addEventListener('orientationchange', () => {
-  //     // Дополнительная задержка: браузер применяет новые размеры
-  //     // не сразу после события а через ~300-500ms
-  //     clearTimeout(resizeTimer);
-  //     resizeTimer = setTimeout(() => {
-  //       lastWidth = window.visualViewport
-  //         ? Math.round(window.visualViewport.width)
-  //         : window.innerWidth;
-  //       ScrollTrigger.refresh();
-  //     }, 500);
-  //   });
-
-  //   // window.resize - для десктопа и Android
-  //   window.addEventListener('resize', safeRefresh);
-
-  //   // visualViewport.resize - для iOS Safari (надёжнее чем window.resize)
-  //   if (window.visualViewport) {
-  //     window.visualViewport.addEventListener('resize', safeRefresh);
-  //   }
-  // })();
-
-  // Следим за любыми изменениями высоты документа (аккордеоны, табы, загрузка картинок)
-  // const globalResizeObserver = new ResizeObserver(() => {
-  //   ScrollTrigger.refresh();
-  // });
-  // globalResizeObserver.observe(document.body);
-
   window.addEventListener('resize', function () { ScrollTrigger.update() });
 
   /**
@@ -3022,10 +2260,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const cookiesNotify = document.getElementById('plate_cookie');
     if (cookiesNotify) {
       cookiesNotify.classList.add('plate--active');
-
-      // cookiesNotify.style.opacity = '1';
-      // cookiesNotify.style.visibility = 'visible';
-      // cookiesNotify.style.pointerEvents = 'all';
     }
   }
 
@@ -3043,10 +2277,6 @@ function checkCookies() {
   const plate = document.getElementById('plate_cookie');
   if (!plate) return;
   plate.classList.remove('plate--active');
-
-  // plate.style.opacity = '0';
-  // plate.style.visibility = 'hidden';
-  // plate.style.pointerEvents = 'none';
 
   setTimeout(() => plate.remove(), 5000);
 }
