@@ -6447,8 +6447,8 @@ body {
   width: auto;
   height: 23.7rem;
   position: absolute;
-  bottom: -1.8rem;
-  left: 48rem;
+  bottom: -4.7rem;
+  left: 37.7rem;
   z-index: 1;
 }
 
@@ -6471,11 +6471,19 @@ body {
   -webkit-box-align: center;
   -ms-flex-align: center;
   align-items: center;
-  width: auto;
-  height: 41.5rem;
+  width: 47.7rem;
+  height: 38.7rem;
   position: absolute;
-  top: calc(100% + 1.8rem);
-  left: 0.4rem;
+  bottom: -35.6rem;
+  left: 50%;
+  -webkit-transform: translateX(-50%);
+  -ms-transform: translateX(-50%);
+  transform: translateX(-50%);
+}
+
+.marking__cover picture {
+  width: auto;
+  height: 100%;
 }
 
 .marking__cover img {
@@ -6483,9 +6491,6 @@ body {
   height: 100%;
   -o-object-fit: contain;
   object-fit: contain;
-  -webkit-transform: rotate(30deg);
-  -ms-transform: rotate(30deg);
-  transform: rotate(30deg);
   -ms-flex-negative: 0;
   flex-shrink: 0;
 }
@@ -8452,7 +8457,8 @@ body {
   }
 
   .marking {
-    --section-padding-bottom: 5.5rem;
+    --section-padding-top: 8rem;
+    --section-padding-bottom: 7.7rem;
   }
 
   .marking::before {
@@ -8460,11 +8466,16 @@ body {
   }
 
   .marking .general__head {
+    gap: 2rem;
     grid-column: 1/5;
   }
 
   .marking .general__body {
     grid-column: 7/12;
+  }
+
+  .marking .general__suptitle {
+    margin-bottom: 1rem;
   }
 
   .marking .form-body {
@@ -8476,14 +8487,15 @@ body {
   }
 
   .marking__cover {
-    grid-column: 9/13;
-    height: 60rem;
-    top: 50%;
-    right: 6.4rem;
+    width: auto;
+    height: 56.7rem;
+    bottom: -15.8rem;
+    right: 6rem;
+    left: unset;
     z-index: 2;
-    -webkit-transform: translateY(-50%);
-    -ms-transform: translateY(-50%);
-    transform: translateY(-50%);
+    -webkit-transform: none;
+    -ms-transform: none;
+    transform: none;
   }
 
   .opinions .general__head {
