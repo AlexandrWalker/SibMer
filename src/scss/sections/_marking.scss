@@ -6,7 +6,8 @@
   overflow: hidden;
 
   @include dosm {
-    --section-padding-bottom: 5.5rem;
+    --section-padding-top: 8rem;
+    --section-padding-bottom: 7.7rem;
   }
 
   @include sm {
@@ -37,6 +38,8 @@
     &__head {
 
       @include dosm {
+        gap: 2rem;
+
         grid-column: 1/5;
       }
 
@@ -54,11 +57,16 @@
     &__body {
 
       @include dosm {
+
         grid-column: 7/12;
       }
     }
 
     &__suptitle {
+
+      @include dosm {
+        margin-bottom: 1rem;
+      }
 
       p {
         font-family: var(--font-family);
@@ -111,8 +119,8 @@
     height: 23.7rem;
 
     position: absolute;
-    bottom: -1.8rem;
-    left: 48rem;
+    bottom: -4.7rem;
+    left: 37.7rem;
     z-index: 1;
 
     @include sm {
@@ -131,28 +139,34 @@
     display: flex;
     justify-content: flex-start;
     align-items: center;
-    width: auto;
-    height: 41.5rem;
+    width: 47.7rem;
+    height: 38.7rem;
 
     position: absolute;
-    top: calc(100% + 1.8rem);
-    left: 0.4rem;
+    bottom: -35.6rem;
+    left: 50%;
+    transform: translateX(-50%);
 
     @include dosm {
-      grid-column: 9/13;
-      height: 60rem;
+      width: auto;
+      height: 56.7rem;
 
-      top: 50%;
-      right: 6.4rem;
+      bottom: -15.8rem;
+      right: 6rem;
+      left: unset;
       z-index: 2;
-      transform: translateY(-50%);
+      transform: none;
+    }
+
+    picture {
+      width: auto;
+      height: 100%;
     }
 
     img {
       width: auto;
       height: 100%;
       object-fit: contain;
-      transform: rotate(30deg);
       flex-shrink: 0;
     }
   }
