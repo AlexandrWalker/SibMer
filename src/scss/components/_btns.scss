@@ -139,4 +139,15 @@
       display: none;
     }
   }
+
+  &--gray {
+    --btn-background: var(--gray-5);
+    --btn-color: var(--black);
+
+    box-shadow: none;
+
+    &::after {
+      display: none;
+    }
+  }
 }

@@ -55,8 +55,9 @@
       @include dosm {
         border-color: var(--black);
 
-        .btn--default {
-          background-color: var(--black);
+        .btn--gray {
+          --btn-background: var(--black);
+          --btn-color: var(--white);
         }
       }
     }
@@ -157,7 +158,7 @@
       margin-top: auto;
     }
 
-    .btn--default {
+    .btn--gray {
       width: fit-content;
       height: 3.6rem;
       padding: 0 2rem;

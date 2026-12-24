@@ -6,6 +6,7 @@
   }
 
   .general {
+
     &__head {
       gap: 1.5rem;
 
@@ -15,6 +16,7 @@
     }
 
     &__suptitle {
+      
       p {
         color: var(--black-50);
         text-transform: none;

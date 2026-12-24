@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function hidePreloader() {
       preloaderEl.classList.add('is-hidden');
-      
+
       // Снимаем блокирующий класс сразу при начале разъезда шторки,
       // чтобы разблокировать скролл, виджет #unit и exit-попап
       document.documentElement.classList.remove('preloader--active');
@@ -532,9 +532,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const casesJs = document.querySelector('.cases--js');
     if (!casesJs) return;
 
-    const casesTabsJs = document.querySelector('.cases-tabs--js');
-    const casesTabsItemsJs = casesTabsJs ? casesTabsJs.querySelectorAll('.general__tabs-item') : [];
     const casesItemsJs = document.querySelectorAll('.cases-item--js');
+    const prevBtn = casesJs.querySelector('.cases-prev--js');
+    const nextBtn = casesJs.querySelector('.cases-next--js');
+    const fractionEl = casesJs.querySelector('.cases-fraction--js');
 
     const isMobile = () => window.innerWidth < mobileBreakpoint;
 
@@ -565,28 +566,46 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    updateNeighborClasses();
+    // Навигация для десктопа (стрелки + fraction 01, 02, 03...)
+    if (casesItemsJs.length) {
+      let currentIndex = Array.from(casesItemsJs).findIndex(i =>
+        i.classList.contains('cases-item--active')
+      );
+      if (currentIndex === -1) currentIndex = 0;
 
-    if (casesTabsItemsJs.length) {
-      casesTabsItemsJs.forEach(tab => {
-        tab.addEventListener('click', () => {
-          casesTabsItemsJs.forEach(i => i.classList.remove('tabs--active'));
-          tab.classList.add('tabs--active');
+      const formatNumber = (num) => String(num).padStart(2, '0');
 
-          const data = tab.dataset.value;
-          const casesItem = document.querySelector(`[data-cases="${data}"]`);
+      const goToSlide = (index) => {
+        if (index < 0) index = casesItemsJs.length - 1;
+        if (index >= casesItemsJs.length) index = 0;
 
-          casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
-          if (casesItem) {
-            casesItem.classList.add('cases-item--active');
-          }
+        currentIndex = index;
 
-          updateNeighborClasses();
-          syncScrollTrigger();
+        casesItemsJs.forEach((item, i) => {
+          item.classList.toggle('cases-item--active', i === currentIndex);
         });
-      });
+
+        if (fractionEl) {
+          fractionEl.textContent = formatNumber(currentIndex + 1);
+        }
+
+        updateNeighborClasses();
+        syncScrollTrigger();
+      };
+
+      // Инициализация начального состояния
+      goToSlide(currentIndex);
+
+      if (prevBtn) {
+        prevBtn.addEventListener('click', () => goToSlide(currentIndex - 1));
+      }
+
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => goToSlide(currentIndex + 1));
+      }
     }
 
+    // Мобильный аккордеон
     if (casesItemsJs.length) {
       casesItemsJs.forEach((item, index) => {
         item.style.zIndex = 100 - index;
@@ -600,7 +619,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
           const isActive = item.classList.contains('cases-item--active');
           const trigger = item.querySelector('.general__title') || item;
-
           const initialTriggerPageTop = trigger.getBoundingClientRect().top + window.scrollY;
 
           if (typeof lenis !== 'undefined') {
@@ -609,17 +627,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
           casesItemsJs.forEach(i => i.classList.remove('cases-item--active'));
 
-          // Заменяем блок расчета дельты внутри обработчика клика:
           if (!isActive) {
             item.classList.add('cases-item--active');
 
-            // Даем карточке 20-30мс на старт открытия, чтобы Lenis замерил актуальную координату
             setTimeout(() => {
               if (typeof lenis !== 'undefined') {
                 lenis.scrollTo(trigger, {
-                  offset: -100,      // Делаем отступ сверху (например, чтобы шапка сайта не перекрыла заголовок)
-                  duration: 0.8,     // Тягучая премиальная скорость доскролла
-                  ease: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // Плавное замедление
+                  offset: -100,
+                  duration: 0.8,
+                  ease: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
                 });
               } else {
                 trigger.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -635,12 +651,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (Math.abs(delta) > 0.5) {
               const targetScrollY = window.scrollY - delta;
-
               if (typeof lenis !== 'undefined') {
-                lenis.scrollTo(targetScrollY, {
-                  immediate: true,
-                  force: true
-                });
+                lenis.scrollTo(targetScrollY, { immediate: true, force: true });
                 lenis.start();
               } else {
                 window.scrollTo(0, targetScrollY);
@@ -655,28 +667,24 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    // Расчет --cases-padding
     const cases = document.querySelector('.cases');
     const casesHead = cases ? cases.querySelector('.cases__head') : null;
 
     if (cases && casesHead) {
       const updateCasesPadding = () => {
-        // const h = casesHead.offsetHeight / 10;
         const h = casesHead.offsetHeight;
-        // document.documentElement.style.setProperty('--cases-padding', `${h}rem`);
         document.documentElement.style.setProperty('--cases-padding', `${h}px`);
       };
 
       updateCasesPadding();
-
       window.addEventListener('resize', updateCasesPadding);
 
       const resizeObserver = new ResizeObserver(() => {
         updateCasesPadding();
       });
-
       resizeObserver.observe(casesHead);
     }
-
   })();
 
   (function () {

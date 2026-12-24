@@ -489,45 +489,36 @@
                   Кейсы
                 </h2>
               </div>
-              <div class="general__tabs cases-tabs--js">
-                <div class="general__tabs-items">
-                  <div class="general__tabs-item tabs--active" data-value="case-1">
-                    Перевозка контейнера
-                  </div>
-                  <div class="general__tabs-item" data-value="case-2">
-                    Перевозка авто
-                  </div>
-                  <div class="general__tabs-item" data-value="case-3">
-                    Авиаперевозка техники
-                  </div>
-                  <div class="general__tabs-item" data-value="case-4">
-                    Перевозка контейнера
-                  </div>
-                  <div class="general__tabs-item" data-value="case-5">
-                    Ж/д перевозка зерна
-                  </div>
-                  <div class="general__tabs-item" data-value="case-6">
-                    Название кейса
-                  </div>
-                  <div class="general__tabs-item" data-value="case-7">
-                    Перевозка авто
-                  </div>
-                  <a class="btn general__tabs-btn" href="/SibMer/case.html">
-                    <i class="icon-arrow-right-thin"></i>
-                    <span class="btn-text">
-                      Все кейсы
-                    </span>
-                  </a>
-                </div>
-              </div>
+              <a class="btn general__tabs-btn" href="/SibMer/case.html">
+                <i class="icon-arrow-right-thin"></i>
+                <span class="btn-text">
+                  Все кейсы
+                </span>
+              </a>
             </div>
 
             <div class="general__body cases__body">
-
               <div class="cases__items">
                 @@loop('./elements/cases-item.html', './data/cases-items.json')
               </div>
+            </div>
 
+            <div class="cases__controls">
+              <div class="cases__nav">
+                <button type="button" class="cases__nav-btn cases-prev--js" aria-label="Предыдущий кейс">
+                  <i class="icon-arrow-left-big"></i>
+                </button>
+                <div class="cases__fraction cases-fraction--js">01</div>
+                <button type="button" class="cases__nav-btn cases-next--js" aria-label="Следующий кейс">
+                  <i class="icon-arrow-right-big"></i>
+                </button>
+              </div>
+              <a class="btn" href="/SibMer/case.html">
+                <i class="icon-arrow-right-thin"></i>
+                <span class="btn-text">
+                  Все кейсы
+                </span>
+              </a>
             </div>
 
           </div>

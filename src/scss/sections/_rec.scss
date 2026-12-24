@@ -23,6 +23,32 @@
         margin-top: -4rem;
       }
     }
+
+    &__btns {
+      justify-content: center;
+
+      @include sm {
+        justify-content: flex-start;
+        width: 100%;
+
+        .articles-button-prev {
+          order: 1;
+        }
+
+        .articles-button-next {
+          order: 2;
+        }
+
+        .btn--default {
+          order: 3;
+          margin-left: auto;
+
+          @include sm {
+            font-size: 1.4rem;
+          }
+        }
+      }
+    }
   }
 
   .opinions {
